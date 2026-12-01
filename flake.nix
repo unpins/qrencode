@@ -61,12 +61,13 @@
       # (not a PNG at all), and `-r FILE` / stdin dropped every CR and stopped
       # at the first 0x1A, so the same input file encoded to a different QR
       # code than on Linux. Both measured on Windows 10, both fixed by the
-      # patch. (Thread safety stays off here -- upstream probes for `-lpthread`
-      # and mingw names it winpthreads -- but the only lock is a lazy-init
-      # guard inside libqrencode, and this artifact is a single-threaded CLI.)
+      # patch. Thread safety: upstream probes `-lpthread`, which mingw only
+      # has with winpthreads among the inputs; without it the probe said no.
       windowsBuild = pkgs:
-        (ulib.mingwStaticCross pkgs).qrencode.overrideAttrs (old: {
+        let cross = ulib.mingwStaticCross pkgs; in
+        cross.qrencode.overrideAttrs (old: {
           patches = (old.patches or [ ]) ++ [ ./qrencode-windows-binary-io.patch ];
+          buildInputs = (old.buildInputs or [ ]) ++ [ cross.windows.pthreads ];
         });
     };
 }

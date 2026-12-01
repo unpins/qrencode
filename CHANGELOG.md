@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The Windows build is thread-safe, as on Linux and macOS.
+
 ## [4.1.1-2] - 2026-09-26
 
 ### Fixed
