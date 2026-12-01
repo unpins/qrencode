@@ -10,8 +10,8 @@
 
   # Single program upstream (`qrencode`). darwin re-adds `--disable-shared`
   # and Windows takes the binary-stdio patch (both below). The upstream suite
-  # stays off: it only builds with `--with-tests`, which changes the
-  # libqrencode that ships (nixpkgs runs it only in `passthru.tests`).
+  # only builds with `--with-tests`, which changes the libqrencode that ships,
+  # so it runs in an unshipped sibling: `checks.<system>.upstream-suite`.
   #
   # darwin: mkStandaloneFlake's filterEnableStaticOnDarwin strips the Nix-level
   # `--disable-shared`, so libtool builds a `libqrencode.4.dylib` and the engine
@@ -21,6 +21,11 @@
   # as xmllint/jq/tmux/file.
   outputs = { self, unpins-lib }:
     let ulib = unpins-lib.lib; in
+    {
+      checks = builtins.mapAttrs
+        (_: ps: { upstream-suite = ps.default.upstreamSuite; })
+        (builtins.removeAttrs self.packages [ "x86_64-darwin" "aarch64-darwin" ]);
+    } //
     ulib.mkStandaloneFlake {
       inherit self;
       name = "qrencode";
@@ -36,7 +41,17 @@
       };
       build = pkgs:
         pkgs.pkgsStatic.qrencode.overrideAttrs (old:
-          pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+          {
+            # The upstream suite, as a sibling that is never shipped (see the
+            # header): `nix build .#checks.<system>.upstream-suite`. nixpkgs'
+            # passthru.tests REPLACES configureFlags, dropping --disable-shared.
+            passthru = (old.passthru or { }) // {
+              upstreamSuite = (pkgs.pkgsStatic.qrencode.overrideAttrs (o: {
+                configureFlags = (o.configureFlags or [ ]) ++ [ "--with-tests" ];
+                doCheck = true;
+              }));
+            };
+          } // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
             preConfigure = (old.preConfigure or "") + ''
               configureFlagsArray+=("--disable-shared")
             '';
